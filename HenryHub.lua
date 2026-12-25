@@ -6,6 +6,149 @@
 
 local ok_, err_ = pcall(function()
 
+-- ===== MENU DE KEY (VALIDAÇÃO LOCAL / DEMONSTRAÇÃO) =====
+-- IMPORTANTE: sem um servidor externo, não é possível garantir bloqueio real
+-- por dispositivo. O prazo de 24h fica salvo localmente e pode ser contornado
+-- se os arquivos do executor forem apagados ou copiados.
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local player = Players.LocalPlayer
+
+local KEY_INFO = {
+	["8K4P-91XZ-73MQ-5R2A"] = {tipo = "perma"},
+	["Q7N2-6V8C-41YT-9H3W"] = {tipo = "perma"},
+	["5D9L-2X7P-84KA-1M6R"] = {tipo = "perma"},
+	["Z3F8-72JW-9C4N-6P1T"] = {tipo = "perma"},
+	["4R6Q-8M2V-15HX-93KD"] = {tipo = "perma"},
+	["N9T5-3K7A-62PW-8X4C"] = {tipo = "perma"},
+	["7H2M-94QZ-1V6R-83KF"] = {tipo = "perma"},
+	["C5X1-8P9N-37DL-4W2J"] = {tipo = "perma"},
+	["2V8K-6R4T-91MF-7Q3X"] = {tipo = "perma"},
+	["M4J7-25CZ-8N1P-69HW"] = {tipo = "perma"},
+	["6P2X-84KN-3R9W-1T7A"] = {tipo = "24h"},
+	["Y8M4-1Q6V-93KD-5H2P"] = {tipo = "24h"},
+	["3N7C-52RX-8J4W-9P1L"] = {tipo = "24h"},
+	["T5K9-27HF-6M3Q-81VX"] = {tipo = "24h"},
+	["9W1R-4D8P-72CJ-5N6K"] = {tipo = "24h"},
+	["F2V6-83MT-1X9Q-4K7H"] = {tipo = "24h"},
+	["4C8J-19NW-6P3R-72XZ"] = {tipo = "24h"},
+	["R7H3-5K1M-94QX-2V8D"] = {tipo = "24h"},
+	["1X6P-7N4C-28JW-9M5T"] = {tipo = "24h"},
+	["K9Q2-63VF-8H1R-5D7W"] = {tipo = "24h"},
+}
+
+local STATE_FILE = "henryhub_key_state.json"
+local state = {}
+if isfile and readfile then
+	pcall(function()
+		state = HttpService:JSONDecode(readfile(STATE_FILE))
+	end)
+end
+if type(state) ~= "table" then state = {} end
+
+local function salvarEstado()
+	if writefile then
+		pcall(function()
+			writefile(STATE_FILE, HttpService:JSONEncode(state))
+		end)
+	end
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HenryHubKeyMenu"
+gui.ResetOnSpawn = false
+pcall(function() gui.Parent = (gethui and gethui()) or player:WaitForChild("PlayerGui") end)
+if not gui.Parent then gui.Parent = player:WaitForChild("PlayerGui") end
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(320, 205)
+frame.Position = UDim2.new(0.5, -160, 0.5, -102)
+frame.BackgroundColor3 = Color3.fromRGB(20, 21, 29)
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 35)
+title.Position = UDim2.fromOffset(10, 8)
+title.BackgroundTransparency = 1
+title.Text = "HENRY HUB • KEY SYSTEM"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 17
+title.Parent = frame
+
+local input = Instance.new("TextBox")
+input.Size = UDim2.new(1, -30, 0, 40)
+input.Position = UDim2.fromOffset(15, 58)
+input.BackgroundColor3 = Color3.fromRGB(42, 44, 57)
+input.TextColor3 = Color3.new(1, 1, 1)
+input.PlaceholderText = "Digite sua key..."
+input.PlaceholderColor3 = Color3.fromRGB(170, 170, 180)
+input.Font = Enum.Font.Gotham
+input.TextSize = 14
+input.ClearTextOnFocus = false
+input.Text = ""
+input.Parent = frame
+Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, -30, 0, 38)
+button.Position = UDim2.fromOffset(15, 108)
+button.BackgroundColor3 = Color3.fromRGB(0, 160, 105)
+button.Text = "ATIVAR"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.Font = Enum.Font.GothamBold
+button.TextSize = 14
+button.Parent = frame
+Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -24, 0, 42)
+status.Position = UDim2.fromOffset(12, 153)
+status.BackgroundTransparency = 1
+status.Text = "A key de 24h começa a contar na primeira ativação."
+status.TextColor3 = Color3.fromRGB(190, 195, 210)
+status.TextWrapped = true
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.Parent = frame
+
+local liberado = false
+local function validar()
+	local key = string.upper((input.Text or ""):gsub("%s+", ""))
+	local info = KEY_INFO[key]
+	if not info then
+		status.Text = "Key inválida."
+		status.TextColor3 = Color3.fromRGB(255, 100, 100)
+		return
+	end
+
+	if info.tipo == "24h" then
+		local registro = state[key]
+		if not registro then
+			state[key] = {inicio = os.time()}
+			salvarEstado()
+			registro = state[key]
+		end
+		if os.time() - (tonumber(registro.inicio) or 0) >= 86400 then
+			status.Text = "Essa key de 24h expirou."
+			status.TextColor3 = Color3.fromRGB(255, 100, 100)
+			return
+		end
+	end
+
+	liberado = true
+	gui:Destroy()
+end
+
+button.MouseButton1Click:Connect(validar)
+input.FocusLost:Connect(function(enterPressed)
+	if enterPressed then validar() end
+end)
+
+repeat task.wait() until liberado
+-- ===== FIM DO MENU DE KEY =====
+
 warn("[Henry Hub] iniciando...")
 
 if getgenv then
@@ -31,7 +174,7 @@ local CW = LARGURA - 28 -- largura útil dos botões
 local ARQUIVO = "anti_lag_hub.json"
 local META_FPS = 120
 local FPS_AUTO = 35 -- abaixo disso por 3 segundos, o anti lag automático liga tudo
-local DURACAO_CONGELA = 5 -- segundos estimados do congelamento (o contador aprende o valor real sozinho)
+local DURACAO_CONGELA = 5 -- duração inicial configurável na aba Extras (1 a 60 segundos)
 local FOV_ALVO = 100 -- campo de visão da opção "Campo de visão largo"
 local URL_EMOTES = "https://scriptblox.com/raw/Universal-Script-7yd7-I-Emote-Script-48024"
 local ULTRA_SO_EU = false -- true = só o seu personagem fica branco no ULTRA; false = todos os jogadores
@@ -84,6 +227,7 @@ end
 local function botao(pai, t, x, y, cor)
 	local b = texto("TextButton", pai, t, UDim2.fromOffset(x, y), UDim2.fromOffset(CW, 34))
 	b.BackgroundColor3, b.BackgroundTransparency = cor, 0
+	if cor == VERDE then b:SetAttribute("HubAccent", true) end
 	b.TextXAlignment = Enum.TextXAlignment.Center
 	b.Font = Enum.Font.GothamBold
 	arredondar(b, 9)
@@ -409,6 +553,9 @@ do
 			t_veneno = {cor = Color3.fromRGB(80, 255, 90), mat = Enum.Material.Neon, fx = Color3.fromRGB(150, 255, 120)},
 			t_arco = {cor = Color3.fromRGB(255, 80, 80), mat = Enum.Material.Neon, fx = Color3.fromRGB(255, 255, 255)},
 			t_lava = {cor = Color3.fromRGB(45, 30, 28), mat = Enum.Material.Basalt, fx = Color3.fromRGB(255, 120, 30)},
+			t_cristal = {cor = Color3.fromRGB(125, 225, 255), mat = Enum.Material.Glass, fx = Color3.fromRGB(205, 245, 255), refl = 0.18},
+			t_sombra = {cor = Color3.fromRGB(48, 35, 75), mat = Enum.Material.Neon, fx = Color3.fromRGB(170, 90, 255)},
+			t_plasma = {cor = Color3.fromRGB(255, 70, 205), mat = Enum.Material.Neon, fx = Color3.fromRGB(80, 220, 255)},
 		}
 		local e = E[estilo]
 		if not e then return end
@@ -1451,6 +1598,15 @@ for _, op in opcoes do porNome[op.nome] = op end
 
 -- ===== CONFIGURAÇÕES SALVAS =====
 local carregandoConfig = false
+local TEMAS = {
+    {nome = "Natal", cor = Color3.fromRGB(255, 205, 75), escuro = Color3.fromRGB(18, 48, 35)},
+    {nome = "Neon", cor = Color3.fromRGB(0, 235, 170), escuro = Color3.fromRGB(18, 34, 34)},
+    {nome = "Roxo", cor = Color3.fromRGB(177, 105, 255), escuro = Color3.fromRGB(32, 23, 45)},
+    {nome = "Vermelho", cor = Color3.fromRGB(255, 82, 105), escuro = Color3.fromRGB(43, 23, 30)},
+    {nome = "Azul", cor = Color3.fromRGB(75, 165, 255), escuro = Color3.fromRGB(20, 30, 48)},
+}
+local indiceTema = 1
+local temaAtual = TEMAS[indiceTema]
 
 local function salvar()
 	if carregandoConfig or not writefile then return end
@@ -1458,6 +1614,8 @@ local function salvar()
 	for _, op in opcoes do
 		if not op.rastro and not op.porAuto then t[op.nome] = op.ligado end
 	end
+	t._tema = temaAtual.nome
+	t._duracaoMedusa = DURACAO_CONGELA
 	pcall(function() writefile(ARQUIVO, HttpService:JSONEncode(t)) end)
 end
 
@@ -1469,20 +1627,25 @@ arredondar(janela, 14)
 criar("UIStroke", janela, {Color = VERDE, Thickness = 1.5, Transparency = 0.2})
 
 local minimizar, fechar
+local barraDestaque, temaBtn, reabrir
 
 do
 	-- cabeçalho (arraste a janela por aqui, com toque ou mouse)
 	local header = criar("Frame", janela, {Size = UDim2.fromOffset(LARGURA, 46), BackgroundColor3 = Color3.fromRGB(26, 28, 38), BorderSizePixel = 0})
 	criar("UIGradient", header, {Color = ColorSequence.new(Color3.fromRGB(34, 38, 52), Color3.fromRGB(22, 24, 33)), Rotation = 90})
-	criar("Frame", janela, {Position = UDim2.fromOffset(0, 46), Size = UDim2.fromOffset(LARGURA, 2), BackgroundColor3 = VERDE, BorderSizePixel = 0})
+	barraDestaque = criar("Frame", janela, {Position = UDim2.fromOffset(0, 46), Size = UDim2.fromOffset(LARGURA, 2), BackgroundColor3 = VERDE, BorderSizePixel = 0})
 
-	local titulo = texto("TextLabel", header, "⚡ HENRY HUB", UDim2.fromOffset(14, 5), UDim2.fromOffset(170, 22))
+	local titulo = texto("TextLabel", header, "🎄 HENRY HUB", UDim2.fromOffset(14, 5), UDim2.fromOffset(170, 22))
 	titulo.Font = Enum.Font.GothamBold
 	titulo.TextSize = 16
-	local subtitulo = texto("TextLabel", header, "Anti lag  •  Visual  •  Skins  •  Extras", UDim2.fromOffset(14, 26), UDim2.fromOffset(210, 16))
+	local subtitulo = texto("TextLabel", header, "Natal  •  Anti lag  •  Visual  •  Skins", UDim2.fromOffset(14, 26), UDim2.fromOffset(220, 16))
 	subtitulo.TextSize = 11
 	subtitulo.TextColor3 = Color3.fromRGB(150, 155, 175)
 
+	temaBtn = texto("TextButton", header, "◈", UDim2.fromOffset(LARGURA - 112, 0), UDim2.fromOffset(34, 46))
+	temaBtn.TextXAlignment = Enum.TextXAlignment.Center
+	temaBtn.TextSize = 17
+	temaBtn.Font = Enum.Font.GothamBold
 	minimizar = texto("TextButton", header, "—", UDim2.fromOffset(LARGURA - 76, 0), UDim2.fromOffset(34, 46))
 	minimizar.TextXAlignment = Enum.TextXAlignment.Center
 	minimizar.TextSize = 16
@@ -1517,7 +1680,7 @@ local function selecionarAba(nome)
 	for _, n in ABAS do
 		paginas[n].Visible = n == nome
 		local b = abaBtns[n]
-		b.BackgroundColor3 = n == nome and VERDE or CINZA
+		b.BackgroundColor3 = n == nome and temaAtual.cor or CINZA
 		b.TextColor3 = n == nome and Color3.fromRGB(10, 12, 16) or Color3.new(1, 1, 1)
 	end
 end
@@ -1547,7 +1710,71 @@ medidor.TextXAlignment = Enum.TextXAlignment.Center
 medidor.TextSize = 13
 medidor.Font = Enum.Font.GothamBold
 arredondar(medidor, 8)
-criar("UIStroke", medidor, {Color = VERDE, Thickness = 1, Transparency = 0.5})
+local strokeMedidor = criar("UIStroke", medidor, {Color = VERDE, Thickness = 1, Transparency = 0.5})
+local strokeJanela = janela:FindFirstChildOfClass("UIStroke")
+local headerUI = janela:FindFirstChildWhichIsA("Frame")
+local function aplicarTema()
+    temaAtual = TEMAS[indiceTema]
+    VERDE = temaAtual.cor
+    if strokeJanela then strokeJanela.Color = temaAtual.cor end
+    if strokeMedidor then strokeMedidor.Color = temaAtual.cor end
+    if barraDestaque then barraDestaque.BackgroundColor3 = temaAtual.cor end
+    if headerUI then
+        local grad = headerUI:FindFirstChildOfClass("UIGradient")
+        if grad then grad.Color = ColorSequence.new(temaAtual.escuro, Color3.fromRGB(22, 24, 33)) end
+    end
+    if temaBtn then temaBtn.TextColor3 = temaAtual.cor; temaBtn.Text = "◈ " .. temaAtual.nome end
+    if reabrir then reabrir.BackgroundColor3 = temaAtual.cor end
+    for _, b in abaBtns do
+        if b then
+            local selecionada = b.Text == (paginas.Otimizar.Visible and "Otimizar" or paginas.Visual.Visible and "Visual" or paginas.Skins.Visible and "Skins" or "Extras")
+            if selecionada then b.BackgroundColor3 = temaAtual.cor end
+        end
+    end
+    if gui then
+        for _, obj in gui:GetDescendants() do
+            if obj:IsA("TextButton") and obj:GetAttribute("HubAccent") then obj.BackgroundColor3 = temaAtual.cor end
+        end
+    end
+end
+temaBtn.Activated:Connect(function()
+    indiceTema = indiceTema % #TEMAS + 1
+    aplicarTema()
+    salvar()
+end)
+
+-- Neve leve de interface: apenas decoração, com botão para desligar na aba Extras.
+local neveAtiva = true
+local neveFlocos = {}
+for i = 1, 14 do
+	local floco = texto("TextLabel", gui, "❄", UDim2.new(math.random(), 0, math.random(), 0), UDim2.fromOffset(16, 16))
+	floco.TextSize = math.random(10, 17)
+	floco.TextColor3 = Color3.fromRGB(235, 245, 255)
+	floco.TextTransparency = 0.2
+	floco.TextXAlignment = Enum.TextXAlignment.Center
+	floco.ZIndex = 1
+	floco.Active = false
+	table.insert(neveFlocos, floco)
+	task.spawn(function()
+		while gui.Parent and floco.Parent do
+			if neveAtiva then
+				local x = math.random(2, 98) / 100
+				local dur = math.random(7, 13)
+				floco.Position = UDim2.new(x, 0, -0.06, 0)
+				floco.Visible = true
+				local tw = TweenService:Create(floco, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+					Position = UDim2.new(math.clamp(x + math.random(-8, 8) / 100, 0, 1), 0, 1.08, 0)
+				})
+				tw:Play()
+				tw.Completed:Wait()
+			else
+				floco.Visible = false
+				task.wait(0.4)
+			end
+		end
+	end)
+end
+aplicarTema()
 
 -- aviso rápido na tela
 local aviso
@@ -1571,92 +1798,138 @@ do
 	end
 end
 
--- ===== CONTADOR DE CONGELAMENTO (Medusa) =====
--- Detecta quando o SEU personagem fica travado (raiz ancorada, velocidade e pulo zerados ou atributo "Frozen").
--- Mostra a contagem regressiva. Na primeira vez usa DURACAO_CONGELA; depois aprende o tempo real.
+-- ===== CONTADOR DA MEDUSA: SOBRE O JOGADOR + CANTO DA TELA =====
+-- Detecta estados de congelamento replicados pelo jogo. A duração é configurável na aba Extras.
 local contador
 
 do
-	local congFrame = criar("Frame", gui, {Position = UDim2.new(0.5, -120, 0, 84), Size = UDim2.fromOffset(240, 56),
-		BackgroundColor3 = FUNDO, BackgroundTransparency = 0.08, Visible = false})
-	arredondar(congFrame, 12)
-	criar("UIStroke", congFrame, {Color = GELO, Thickness = 1.6})
-	local congTitulo = texto("TextLabel", congFrame, "❄ CONGELADO", UDim2.fromOffset(14, 5), UDim2.fromOffset(150, 20))
-	congTitulo.Font = Enum.Font.GothamBold
-	congTitulo.TextSize = 12
-	congTitulo.TextColor3 = GELO
-	local congTempo = texto("TextLabel", congFrame, "0.0s", UDim2.fromOffset(150, 3), UDim2.fromOffset(78, 26))
-	congTempo.Font = Enum.Font.GothamBold
-	congTempo.TextSize = 20
-	congTempo.TextXAlignment = Enum.TextXAlignment.Right
-	local congBarra = criar("Frame", congFrame, {Position = UDim2.fromOffset(14, 38), Size = UDim2.fromOffset(212, 8), BackgroundColor3 = CINZA})
-	arredondar(congBarra, 4)
-	local congFill = criar("Frame", congBarra, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = GELO})
-	arredondar(congFill, 4)
+	local painel = criar("Frame", gui, {Position = UDim2.new(1, -238, 0, 46), Size = UDim2.fromOffset(226, 92),
+		BackgroundColor3 = FUNDO, BackgroundTransparency = 0.08, Visible = false, ZIndex = 8})
+	arredondar(painel, 10)
+	local painelStroke = criar("UIStroke", painel, {Color = Color3.fromRGB(255, 205, 75), Thickness = 1.5})
+	local painelTitulo = texto("TextLabel", painel, "🎄 MEDUSA • CONGELADOS", UDim2.fromOffset(10, 5), UDim2.fromOffset(206, 20))
+	painelTitulo.Font = Enum.Font.GothamBold
+	painelTitulo.TextSize = 11
+	painelTitulo.TextColor3 = Color3.fromRGB(255, 220, 130)
+	local painelLista = texto("TextLabel", painel, "Ninguém congelado", UDim2.fromOffset(10, 27), UDim2.fromOffset(206, 58))
+	painelLista.TextSize = 12
+	painelLista.TextYAlignment = Enum.TextYAlignment.Top
+	painelLista.TextWrapped = true
+	painelLista.ZIndex = 9
 
+	local rastreados = {}
 	local congConn
-	local congelado, congInicio = false, 0
-	local aprendido
 
-	local function sinalCongelado()
-		local c = jogador.Character
+	local function charCongelado(plr)
+		local c = plr.Character
 		local hum = c and c:FindFirstChildOfClass("Humanoid")
 		local raiz = c and c:FindFirstChild("HumanoidRootPart")
-		if not hum or hum.Health <= 0 then return false end
+		if not c or not hum or hum.Health <= 0 then return false end
 		if raiz and raiz.Anchored then return true end
 		for _, nome in {"Frozen", "Congelado", "Freeze", "IsFrozen"} do
-			if c:GetAttribute(nome) == true or jogador:GetAttribute(nome) == true then return true end
+			if c:GetAttribute(nome) == true or plr:GetAttribute(nome) == true then return true end
 		end
 		local pulo = hum.UseJumpPower and hum.JumpPower or hum.JumpHeight
 		return hum.WalkSpeed <= 0.1 and pulo <= 0.1
 	end
 
+	local function criarMarcador(plr, dados)
+		local c = plr.Character
+		local alvo = c and (c:FindFirstChild("Head") or c:FindFirstChild("HumanoidRootPart"))
+		if not alvo then return end
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "HenryMedusaTimer"
+		bb.Adornee = alvo
+		bb.Size = UDim2.fromOffset(190, 48)
+		bb.StudsOffset = Vector3.new(0, 3.2, 0)
+		bb.AlwaysOnTop = true
+		bb.MaxDistance = 180
+		bb.Parent = jogador:WaitForChild("PlayerGui")
+		local fundo = Instance.new("Frame")
+		fundo.Size = UDim2.fromScale(1, 1)
+		fundo.BackgroundColor3 = Color3.fromRGB(16, 35, 27)
+		fundo.BackgroundTransparency = 0.12
+		fundo.Parent = bb
+		Instance.new("UICorner", fundo).CornerRadius = UDim.new(0, 8)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(255, 205, 75)
+		stroke.Thickness = 1.2
+		stroke.Parent = fundo
+		local nome = Instance.new("TextLabel")
+		nome.BackgroundTransparency = 1
+		nome.Position = UDim2.fromOffset(6, 2)
+		nome.Size = UDim2.new(1, -12, 0, 22)
+		nome.Font = Enum.Font.GothamBold
+		nome.TextSize = 12
+		nome.TextColor3 = Color3.fromRGB(255, 245, 220)
+		nome.Text = "❄ " .. plr.DisplayName .. " • 5.0s"
+		nome.Parent = fundo
+		local barra = Instance.new("Frame")
+		barra.Position = UDim2.fromOffset(7, 29)
+		barra.Size = UDim2.new(1, -14, 0, 8)
+		barra.BackgroundColor3 = Color3.fromRGB(65, 75, 70)
+		barra.Parent = fundo
+		Instance.new("UICorner", barra).CornerRadius = UDim.new(0, 4)
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(80, 210, 145)
+		fill.Parent = barra
+		Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+		dados.billboard, dados.nome, dados.fill = bb, nome, fill
+		dados.char = c
+	end
+
+	local function limpar(plr)
+		local d = rastreados[plr]
+		if d and d.billboard then d.billboard:Destroy() end
+		rastreados[plr] = nil
+	end
+
 	function contador(ligar)
 		if congConn then congConn:Disconnect() congConn = nil end
-		congFrame.Visible = false
-		congelado = false
+		for plr in pairs(rastreados) do limpar(plr) end
+		painel.Visible = false
 		if not ligar then return end
 
-		local acum, conf = 0, 0
+		local acum = 0
 		congConn = RunService.Heartbeat:Connect(function(dt)
 			acum += dt
 			if acum < 0.1 then return end
-			local passou = acum
 			acum = 0
-
-			if sinalCongelado() then
-				conf += passou
-				if not congelado and conf >= 0.3 then
-					congelado = true
-					congInicio = os.clock() - conf
-					congFrame.Visible = true
-				end
-			else
+			local linhas, ativos = {}, 0
+			for _, plr in Players:GetPlayers() do
+				local congelado = charCongelado(plr)
+				local dados = rastreados[plr]
 				if congelado then
-					local dur = os.clock() - congInicio
-					if dur >= 1 then aprendido = dur end
-					congelado = false
-					congFrame.Visible = false
-					aviso("Livre! Você ficou congelado " .. string.format("%.1f", dur) .. "s")
-				end
-				conf = 0
-			end
-
-			if congelado then
-				local total = aprendido or DURACAO_CONGELA
-				local resta = total - (os.clock() - congInicio)
-				if resta > 0 then
-					congTempo.Text = string.format("%.1fs", resta)
-					congFill.Size = UDim2.fromScale(math.clamp(resta / total, 0, 1), 1)
-					congTitulo.Text = aprendido and "❄ CONGELADO" or "❄ CONGELADO (estimado)"
+					if not dados then
+						dados = {inicio = os.clock()}
+					rastreados[plr] = dados
+						criarMarcador(plr, dados)
+					end
+					local duracao = math.max(1, DURACAO_CONGELA)
+					local decorrido = os.clock() - dados.inicio
+					local resta = duracao - decorrido
+					local nome = plr.DisplayName or plr.Name
+					local textoTempo = resta >= 0 and string.format("%.1fs", resta) or ("+" .. string.format("%.1fs", -resta))
+					if dados.nome then dados.nome.Text = "❄ " .. nome .. " • " .. textoTempo end
+					if dados.fill then dados.fill.Size = UDim2.fromScale(math.clamp(resta / duracao, 0, 1), 1) end
+					if dados.billboard and not dados.billboard.Parent then criarMarcador(plr, dados) end
+					ativos += 1
+					if #linhas < 4 then table.insert(linhas, nome .. "  " .. textoTempo) end
 				else
-					congTempo.Text = "..."
-					congFill.Size = UDim2.fromScale(0, 1)
-					congTitulo.Text = "❄ CONGELADO +" .. string.format("%.1f", -resta) .. "s"
+					if dados then
+						if plr == jogador then aviso("Você levantou!") else aviso((plr.DisplayName or plr.Name) .. " levantou!") end
+						limpar(plr)
+					end
 				end
 			end
+			painel.Visible = ativos > 0
+			painelLista.Text = ativos > 0 and table.concat(linhas, "\n") or "Ninguém congelado"
+			painel.Size = UDim2.fromOffset(226, ativos > 2 and 112 or 92)
 		end)
 	end
+
+	ligarSinal(Players.PlayerRemoving, function(plr) limpar(plr) end)
 end
 
 -- ===== INTRO (palhaço sinistro original) =====
@@ -2047,6 +2320,7 @@ tudo.Activated:Connect(alternarTudo)
 
 -- ===== ABA EXTRAS (animações, intro e teclas) =====
 local executarAnimacoes
+local campoDuracaoMedusa
 
 do
 	local animExecutado = false
@@ -2102,6 +2376,39 @@ do
 	local verIntro = botao(pag, "▶ Ver intro", 14, yAba["Extras"], Color3.fromRGB(110, 40, 160))
 	yAba["Extras"] += 42
 	verIntro.Activated:Connect(tocarIntro)
+
+	local medusaLabel = texto("TextLabel", pag, "🎄 TEMPO DA MEDUSA (segundos)", UDim2.fromOffset(14, yAba["Extras"] + 3), UDim2.fromOffset(CW, 18))
+	medusaLabel.TextSize = 11
+	medusaLabel.Font = Enum.Font.GothamBold
+	medusaLabel.TextColor3 = VERDE
+	yAba["Extras"] += 25
+	local duracaoBox = criar("TextBox", pag, {Position = UDim2.fromOffset(14, yAba["Extras"]), Size = UDim2.fromOffset(CW, 32),
+		BackgroundColor3 = Color3.fromRGB(32, 34, 46), TextColor3 = Color3.new(1, 1, 1),
+		PlaceholderText = "Duração em segundos (1 a 60)", Text = tostring(DURACAO_CONGELA),
+		ClearTextOnFocus = false, Font = Enum.Font.Gotham, TextSize = 13})
+	arredondar(duracaoBox, 8)
+	campoDuracaoMedusa = duracaoBox
+	duracaoBox.FocusLost:Connect(function()
+		local n = tonumber(duracaoBox.Text)
+		if n then
+			DURACAO_CONGELA = math.clamp(n, 1, 60)
+			duracaoBox.Text = tostring(DURACAO_CONGELA)
+			salvar()
+			aviso("Tempo da Medusa: " .. DURACAO_CONGELA .. "s")
+		else
+			duracaoBox.Text = tostring(DURACAO_CONGELA)
+			aviso("Digite um número entre 1 e 60")
+		end
+	end)
+	yAba["Extras"] += 40
+
+	local neveBtn = botao(pag, "❄ Neve natalina: LIGADA", 14, yAba["Extras"], Color3.fromRGB(185, 34, 34))
+	yAba["Extras"] += 42
+	neveBtn.Activated:Connect(function()
+		neveAtiva = not neveAtiva
+		neveBtn.Text = neveAtiva and "❄ Neve natalina: LIGADA" or "❄ Neve natalina: DESLIGADA"
+		for _, floco in neveFlocos do floco.Visible = neveAtiva end
+	end)
 
 	local h2 = texto("TextLabel", pag, "TECLAS DO PC", UDim2.fromOffset(14, yAba["Extras"] + 4), UDim2.fromOffset(CW, 18))
 	h2.TextSize = 11
@@ -2206,7 +2513,8 @@ do
 	local ITENS = {
 		taco = {{"fogo", "Katana de fogo"}, {"gelo", "Katana de gelo"}, {"t_raio", "Taco de raio"},
 			{"t_ouro", "Taco de ouro"}, {"t_veneno", "Taco de veneno"}, {"t_arco", "Taco arco-íris"},
-			{"t_lava", "Taco de lava"}, {"padrao", "Padrão"}},
+			{"t_lava", "Taco de lava"}, {"t_cristal", "Taco de cristal"},
+			{"t_sombra", "Taco das sombras"}, {"t_plasma", "Taco de plasma"}, {"padrao", "Padrão"}},
 		medusa = {{"dino", "Dino"}, {"tubarao", "Tubarão"}, {"foguete", "Foguete"}, {"caveira", "Caveira"},
 			{"bomba", "Bomba"}, {"arma", "Arma"}, {"padrao", "Padrão"}},
 	}
@@ -2283,10 +2591,27 @@ end
 
 -- ===== MINIMIZAR E FECHAR =====
 local aberto = true
-minimizar.Activated:Connect(function()
-	aberto = not aberto
-	janela.Size = UDim2.fromOffset(LARGURA, aberto and ALTURA or 48)
-end)
+reabrir = criar("TextButton", gui, {Name = "ReabrirHenryHub", Size = UDim2.fromOffset(116, 34),
+    Position = UDim2.new(0, 12, 0.1, 54), BackgroundColor3 = temaAtual.cor, Text = "⚡ HENRY HUB",
+    TextColor3 = Color3.fromRGB(12, 14, 18), Font = Enum.Font.GothamBold, TextSize = 12, Visible = false})
+arredondar(reabrir, 9)
+local function alternarJanela()
+    aberto = not aberto
+    if aberto then
+        janela.Visible = true
+        reabrir.Visible = false
+        TweenService:Create(janela, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            {Size = UDim2.fromOffset(LARGURA, ALTURA)}):Play()
+    else
+        TweenService:Create(janela, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+            {Size = UDim2.fromOffset(LARGURA, 48)}):Play()
+        task.delay(0.19, function()
+            if not aberto then janela.Visible = false; reabrir.BackgroundColor3 = temaAtual.cor; reabrir.Visible = true end
+        end)
+    end
+end
+minimizar.Activated:Connect(alternarJanela)
+reabrir.Activated:Connect(function() if not aberto then alternarJanela() end end)
 
 local function fecharHub()
 	carregandoConfig = true
@@ -2379,6 +2704,13 @@ task.defer(function()
 	if isfile and readfile then
 		local ok, r = pcall(function() return HttpService:JSONDecode(readfile(ARQUIVO)) end)
 		if ok and type(r) == "table" then t = r end
+	end
+	if tonumber(t._duracaoMedusa) then DURACAO_CONGELA = math.clamp(tonumber(t._duracaoMedusa), 1, 60) end
+	if campoDuracaoMedusa then campoDuracaoMedusa.Text = tostring(DURACAO_CONGELA) end
+	if type(t._tema) == "string" then
+		for i, tema in TEMAS do
+			if tema.nome == t._tema then indiceTema = i; aplicarTema(); break end
+		end
 	end
 	carregandoConfig = true
 	for _, op in opcoes do
